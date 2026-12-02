@@ -107,6 +107,17 @@ function MenuView({ today }: { today: Date }) {
     return (attendance.byDate.get(key) ?? []).filter((id) => memberNames.has(id))
   }
 
+  async function applyUsual(date: Date) {
+    try {
+      await attendance.applyUsual(
+        toDateKey(date),
+        members.map((member) => member.id)
+      )
+    } catch (err) {
+      setError(messageFrom(err))
+    }
+  }
+
   async function changeAttendance(date: Date, memberIds: string[]) {
     setError(null)
     try {
@@ -233,6 +244,7 @@ function MenuView({ today }: { today: Date }) {
                     onClick={() => {
                       setEditingKey(editing ? null : key)
                       setAddingKey(null)
+                      if (!editing) void applyUsual(day)
                     }}
                     className="rounded border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
                   >

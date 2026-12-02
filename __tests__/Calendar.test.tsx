@@ -31,6 +31,7 @@ function mockApi({
   meals = [],
   plan = [],
   attendance = [],
+  usual = [],
   attendancePut = (body: { memberIds: string[] }, url: string) =>
     jsonResponse({ date: url.split('/').pop(), memberIds: body.memberIds }),
   mealPost = serverError(),
@@ -40,6 +41,7 @@ function mockApi({
   meals?: unknown[]
   plan?: unknown[]
   attendance?: unknown[]
+  usual?: string[]
   attendancePut?: (body: { memberIds: string[] }, url: string) => ReturnType<typeof jsonResponse>
   mealPost?: ReturnType<typeof jsonResponse>
   planPost?: ReturnType<typeof jsonResponse>
@@ -51,6 +53,7 @@ function mockApi({
     if (url === '/api/meals' && method === 'POST') return mealPost
     if (url === '/api/meals') return jsonResponse(meals)
     if (url.startsWith('/api/plan?')) return jsonResponse(plan)
+    if (url === '/api/attendance-default') return jsonResponse({ memberIds: usual })
     if (url.startsWith('/api/attendance?')) return jsonResponse(attendance)
     if (url.startsWith('/api/attendance/') && method === 'PUT') {
       return attendancePut(JSON.parse(String(init?.body)), url)
@@ -559,5 +562,89 @@ describe('Calendar who is in for dinner', () => {
 
     expect(screen.getByText(/no meal is liked by everyone/i)).toBeInTheDocument()
     expect(optionNames()).toEqual(['Select a meal…', 'Tacos', 'Soup'])
+  })
+})
+
+describe('Calendar usual attendees', () => {
+  const putCalls = () =>
+    fetchMock.mock.calls.filter(([url, init]) => String(url).startsWith('/api/attendance/') && init?.method === 'PUT')
+
+  it('ticks the usual people when you open a day that has nobody picked', async () => {
+    mockApi({ usual: ['m1', 'm2'] })
+    const user = userEvent.setup()
+    render(<Calendar initialDate={TODAY} />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/attendance-default'))
+
+    await user.click(await screen.findByRole('button', { name: `Add meal on ${DEC_2}` }))
+
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).toBeChecked()
+    )
+    expect(screen.getByRole('checkbox', { name: 'Alex is in for dinner' })).toBeChecked()
+    expect(await screen.findByText('In: Sami, Alex')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/attendance/2026-12-02',
+      expect.objectContaining({ body: JSON.stringify({ memberIds: ['m1', 'm2'] }) })
+    )
+  })
+
+  it('lets you untick them afterwards', async () => {
+    mockApi({ usual: ['m1', 'm2'] })
+    const user = userEvent.setup()
+    render(<Calendar initialDate={TODAY} />)
+    await user.click(await screen.findByRole('button', { name: `Add meal on ${DEC_2}` }))
+    await screen.findByText('In: Sami, Alex')
+
+    await user.click(screen.getByRole('checkbox', { name: 'Alex is in for dinner' }))
+
+    expect(await screen.findByText('In: Sami')).toBeInTheDocument()
+  })
+
+  it('leaves a day alone when it already has people', async () => {
+    mockApi({ usual: ['m1', 'm2'], attendance: [{ date: '2026-12-02', memberIds: ['m2'] }] })
+    const user = userEvent.setup()
+    render(<Calendar initialDate={TODAY} />)
+    await screen.findByText('In: Alex')
+
+    await user.click(addButton(DEC_2))
+
+    expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).not.toBeChecked()
+    expect(putCalls()).toHaveLength(0)
+  })
+
+  it('does nothing when nobody is usually in', async () => {
+    mockApi({ usual: [] })
+    const user = userEvent.setup()
+    render(<Calendar initialDate={TODAY} />)
+
+    await user.click(await screen.findByRole('button', { name: `Add meal on ${DEC_2}` }))
+
+    expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).not.toBeChecked()
+    expect(putCalls()).toHaveLength(0)
+  })
+
+  it('skips usual people who are no longer family members', async () => {
+    mockApi({ usual: ['gone', 'm2'] })
+    const user = userEvent.setup()
+    render(<Calendar initialDate={TODAY} />)
+
+    await user.click(await screen.findByRole('button', { name: `Add meal on ${DEC_2}` }))
+
+    expect(await screen.findByText('In: Alex')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/attendance/2026-12-02',
+      expect.objectContaining({ body: JSON.stringify({ memberIds: ['m2'] }) })
+    )
+  })
+
+  it('shows the error and ticks nobody when saving the usual people fails', async () => {
+    mockApi({ usual: ['m1'], attendancePut: () => serverError() })
+    const user = userEvent.setup()
+    render(<Calendar initialDate={TODAY} />)
+
+    await user.click(await screen.findByRole('button', { name: `Add meal on ${DEC_2}` }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Internal server error')
+    expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).not.toBeChecked()
   })
 })

@@ -91,6 +91,17 @@ function CalendarView({ today }: { today: Date }) {
     return (attendance.byDate.get(key) ?? []).filter((id) => memberNames.has(id))
   }
 
+  async function applyUsual(date: Date) {
+    try {
+      await attendance.applyUsual(
+        toDateKey(date),
+        members.map((member) => member.id)
+      )
+    } catch (err) {
+      setError(messageFrom(err))
+    }
+  }
+
   async function changeAttendance(date: Date, memberIds: string[]) {
     setError(null)
     try {
@@ -257,7 +268,10 @@ function CalendarView({ today }: { today: Date }) {
                         <button
                           type="button"
                           aria-label={`Add meal on ${formatLongDate(day)}`}
-                          onClick={() => setSelected(day)}
+                          onClick={() => {
+                            setSelected(day)
+                            void applyUsual(day)
+                          }}
                           className="rounded px-1.5 text-gray-600 hover:bg-gray-100"
                         >
                           +

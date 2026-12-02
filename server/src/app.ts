@@ -1,4 +1,7 @@
 import express, { type ErrorRequestHandler, type Express } from 'express'
+import { attendanceDefaultRouter } from './attendance/defaultRoutes'
+import type { AttendanceDefaultStore } from './attendance/defaultTypes'
+import { InMemoryAttendanceDefaultStore } from './attendance/inMemoryDefaultStore'
 import { InMemoryAttendanceStore } from './attendance/inMemoryStore'
 import { attendanceRouter } from './attendance/routes'
 import type { AttendanceStore } from './attendance/types'
@@ -21,6 +24,8 @@ export interface AppDependencies {
   planStore?: PlanStore
   /** Defaults to a non-persistent in-memory store. */
   attendanceStore?: AttendanceStore
+  /** Defaults to a non-persistent in-memory store. */
+  attendanceDefaultStore?: AttendanceDefaultStore
 }
 
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
@@ -44,6 +49,7 @@ export function createApp({
   mealStore = new InMemoryMealStore(),
   planStore = new InMemoryPlanStore(),
   attendanceStore = new InMemoryAttendanceStore(),
+  attendanceDefaultStore = new InMemoryAttendanceDefaultStore(),
 }: AppDependencies = {}): Express {
   const app = express()
 
@@ -56,6 +62,7 @@ export function createApp({
   app.use('/api/members', membersRouter(memberStore))
   app.use('/api/meals', mealsRouter(mealStore, memberStore))
   app.use('/api/plan', planRouter(planStore, mealStore))
+  app.use('/api/attendance-default', attendanceDefaultRouter(attendanceDefaultStore, memberStore))
   app.use('/api/attendance', attendanceRouter(attendanceStore, memberStore))
 
   app.use('/api', (_req, res) => {

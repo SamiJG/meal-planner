@@ -52,9 +52,11 @@ Requests to `/api/*` on the web app are proxied to the Express server, so the fr
 | POST   | `/api/plan`          | Plans a meal on a day from `{ "date": "YYYY-MM-DD", "mealId": "<meal id>" }`; the date must be real and the meal must exist. A day can have more than one meal |
 | DELETE | `/api/plan/:id`      | Takes a planned meal off the calendar (204); 404 if the id is unknown |
 | GET    | `/api/attendance`    | Lists the days that have someone in for dinner, as `{ "date", "memberIds" }` in date order. Optional `from` and `to` (`YYYY-MM-DD`, inclusive) |
+| GET    | `/api/attendance-default` | Returns `{ "memberIds": [...] }`, the people who are usually in for dinner |
+| PUT    | `/api/attendance-default` | Sets who is usually in from `{ "memberIds": ["<member id>"] }`, replacing the list. Ids must be existing members; an empty list clears it |
 | PUT    | `/api/attendance/:date` | Sets who is in for dinner on a day from `{ "memberIds": ["<member id>"] }`, replacing what was there. Ids must be existing members; an empty list clears the day |
 
-Data is stored in JSON files: family members in `data/members.json` (change with `DATA_FILE`), meals in `data/meals.json` (`MEALS_FILE`), the calendar in `data/plan.json` (`PLAN_FILE`) and who is in for dinner in `data/attendance.json` (`ATTENDANCE_FILE`). Storage sits behind the `MemberStore`, `MealStore`, `PlanStore` and `AttendanceStore` interfaces, so it can be swapped for a database later.
+Data is stored in JSON files: family members in `data/members.json` (change with `DATA_FILE`), meals in `data/meals.json` (`MEALS_FILE`), the calendar in `data/plan.json` (`PLAN_FILE`) who is in for dinner in `data/attendance.json` (`ATTENDANCE_FILE`) and who is usually in in `data/attendance-default.json` (`ATTENDANCE_DEFAULT_FILE`). Storage sits behind the `MemberStore`, `MealStore`, `PlanStore` and `AttendanceStore` interfaces, so it can be swapped for a database later.
 
 ## Pages
 
@@ -62,7 +64,7 @@ Data is stored in JSON files: family members in `data/members.json` (change with
 | --------- | --------------------------------------------------------------- |
 | `/`       | Home: this week (Monday to Sunday) laid out like a menu, with a **Next week ›** button to see the following week (and **‹ This week** to come back). **Edit** on a day lets you tick who is in for dinner (no meal needed), add a meal to it or take one off |
 | `/calendar` | A month calendar. Click **+** on a day to say who is in for dinner and add a meal from the list, or create a new meal right there. **×** takes a meal off a day |
-| `/family` | Family members: add, rename and remove                          |
+| `/family` | Family members: add, rename and remove, and tick who is usually in for dinner |
 | `/meals`  | Meals: add a meal with its ingredients, tick who likes it, and edit it later |
 
 All pages have Calendar, Family and Meals links at the top.
@@ -83,3 +85,7 @@ All pages have Calendar, Family and Meals links at the top.
 ### Meal suggestions
 
 When you add a meal to a day, tick who is in for dinner first. Meals that everyone who is in likes are listed at the top as suggestions. Nothing is ever hidden: the other meals are still listed below, and with nobody ticked every meal is listed with no suggestions.
+
+### Usual attendees
+
+On the Family page you can tick who is usually in for dinner. When you open a day that has nobody picked (Edit on the weekly menu, or + on the calendar), those people are ticked for you and saved, and you can untick anyone. Days that already have people are never changed, and changing the usual list doesn't change days that are already set.

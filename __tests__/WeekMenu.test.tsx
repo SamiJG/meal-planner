@@ -25,12 +25,14 @@ function mockApi({
   meals = [tacos, soup],
   plan = [],
   attendance = [],
+  usual = [],
   planPost = serverError(),
   planDelete = jsonResponse(null, 204),
 }: {
   meals?: unknown[]
   plan?: unknown[]
   attendance?: unknown[]
+  usual?: string[]
   planPost?: ReturnType<typeof jsonResponse>
   planDelete?: ReturnType<typeof jsonResponse>
 } = {}) {
@@ -39,6 +41,7 @@ function mockApi({
     if (url === '/api/members') return jsonResponse(members)
     if (url === '/api/meals') return jsonResponse(meals)
     if (url.startsWith('/api/plan?')) return jsonResponse(plan)
+    if (url === '/api/attendance-default') return jsonResponse({ memberIds: usual })
     if (url.startsWith('/api/attendance?')) return jsonResponse(attendance)
     if (url.startsWith('/api/attendance/') && method === 'PUT') {
       return jsonResponse({ date: url.split('/').pop(), memberIds: JSON.parse(String(init?.body)).memberIds })
@@ -474,5 +477,61 @@ describe('WeekMenu next week', () => {
     await user.click(screen.getByRole('button', { name: 'Next week ›' }))
 
     expect(await screen.findByText('4 January to 10 January 2027')).toBeInTheDocument()
+  })
+})
+
+describe('WeekMenu usual attendees', () => {
+  const putBodies = () =>
+    fetchMock.mock.calls
+      .filter(([url, init]) => String(url).startsWith('/api/attendance/') && init?.method === 'PUT')
+      .map(([url, init]) => [url, init.body])
+
+  it('ticks the usual people when you start editing a day that has nobody picked', async () => {
+    mockApi({ usual: ['m1', 'm2'] })
+    await renderMenu()
+    const user = userEvent.setup()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/attendance-default'))
+
+    await user.click(editButton(DEC_3))
+
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).toBeChecked()
+    )
+    expect(screen.getByRole('checkbox', { name: 'Alex is in for dinner' })).toBeChecked()
+    expect(putBodies()).toEqual([
+      ['/api/attendance/2026-12-03', JSON.stringify({ memberIds: ['m1', 'm2'] })],
+    ])
+  })
+
+  it('does not tick anyone just for looking, only when editing starts', async () => {
+    mockApi({ usual: ['m1'] })
+    await renderMenu()
+
+    expect(screen.queryByText(/^In for dinner/)).not.toBeInTheDocument()
+    expect(putBodies()).toEqual([])
+  })
+
+  it('leaves a day alone when it already has people, or when you finish editing', async () => {
+    mockApi({ usual: ['m1', 'm2'], attendance: [{ date: '2026-12-03', memberIds: ['m2'] }] })
+    await renderMenu()
+    const user = userEvent.setup()
+    await screen.findByText('In for dinner: Alex')
+
+    await user.click(editButton(DEC_3))
+    expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).not.toBeChecked()
+    await user.click(screen.getByRole('button', { name: `Edit ${DEC_3}` })) // Done
+
+    expect(putBodies()).toEqual([])
+  })
+
+  it('does nothing when nobody is usually in', async () => {
+    mockApi({ usual: [] })
+    await renderMenu()
+    const user = userEvent.setup()
+
+    await user.click(editButton(DEC_3))
+
+    expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).not.toBeChecked()
+    expect(putBodies()).toEqual([])
   })
 })

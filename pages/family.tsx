@@ -1,6 +1,7 @@
 import Head from 'next/head'
 import FamilyMembers from '@/components/FamilyMembers'
 import Nav from '@/components/Nav'
+import UsualAttendees from '@/components/UsualAttendees'
 
 export default function FamilyPage() {
   return (
@@ -23,6 +24,7 @@ export default function FamilyPage() {
           </p>
         </header>
         <FamilyMembers />
+        <UsualAttendees />
       </main>
     </>
   )
