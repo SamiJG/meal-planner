@@ -60,7 +60,7 @@ Data is stored in JSON files: family members in `data/members.json` (change with
 
 | Path      | What it does                                                    |
 | --------- | --------------------------------------------------------------- |
-| `/`       | Home: this week (Monday to Sunday) laid out like a menu, with a **Next week ›** button to see the following week (and **‹ This week** to come back). **Edit** on a day lets you say who is in for dinner, add a meal to it or take one off |
+| `/`       | Home: this week (Monday to Sunday) laid out like a menu, with a **Next week ›** button to see the following week (and **‹ This week** to come back). **Edit** on a day lets you tick who is in for dinner (no meal needed), add a meal to it or take one off |
 | `/calendar` | A month calendar. Click **+** on a day to say who is in for dinner and add a meal from the list, or create a new meal right there. **×** takes a meal off a day |
 | `/family` | Family members: add, rename and remove                          |
 | `/meals`  | Meals: add a meal with its ingredients, tick who likes it, and edit it later |

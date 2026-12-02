@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import MealForm from '@/components/MealForm'
+import WhoIsIn from '@/components/WhoIsIn'
 import { formatLongDate } from '@/lib/dates'
 import { addMeal, type Meal } from '@/lib/meals'
 import type { FamilyMember } from '@/lib/members'
@@ -16,6 +17,8 @@ interface AddMealPanelProps {
   /** Called with the new list when someone is ticked or unticked. */
   onAttendanceChange: (memberIds: string[]) => void
   attendanceSaving: boolean
+  /** Show the who's-in tickboxes here. Leave off where they are shown elsewhere. */
+  showAttendance?: boolean
   /** Add a meal that is already in the list. */
   onChoose: (mealId: string) => void
   /** A new meal was created here and should go on the calendar. */
@@ -33,20 +36,13 @@ export default function AddMealPanel({
   attendeeIds,
   onAttendanceChange,
   attendanceSaving,
+  showAttendance = true,
   onChoose,
   onCreated,
   onClose,
 }: AddMealPanelProps) {
   const [mealId, setMealId] = useState('')
   const { suggested, others } = splitSuggested(meals, attendeeIds)
-
-  function toggle(memberId: string) {
-    onAttendanceChange(
-      attendeeIds.includes(memberId)
-        ? attendeeIds.filter((id) => id !== memberId)
-        : [...attendeeIds, memberId]
-    )
-  }
 
   const option = (meal: Meal) => (
     <option key={meal.id} value={meal.id}>
@@ -72,25 +68,15 @@ export default function AddMealPanel({
         </button>
       </div>
 
-      {members.length > 0 && (
-        <fieldset className="mt-4" disabled={attendanceSaving}>
-          <legend className="text-sm font-medium text-gray-700">
-            Who&apos;s in for dinner?
-          </legend>
-          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-            {members.map((member) => (
-              <label key={member.id} className="flex items-center gap-1 text-gray-800">
-                <input
-                  type="checkbox"
-                  aria-label={`${member.name} is in for dinner`}
-                  checked={attendeeIds.includes(member.id)}
-                  onChange={() => toggle(member.id)}
-                />
-                {member.name}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+      {showAttendance && (
+        <div className="mt-4">
+          <WhoIsIn
+            members={members}
+            attendeeIds={attendeeIds}
+            onChange={onAttendanceChange}
+            saving={attendanceSaving}
+          />
+        </div>
       )}
 
       {meals.length === 0 ? (

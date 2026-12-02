@@ -56,6 +56,12 @@ async function renderMenu() {
 
 const editButton = (label: string) => screen.getByRole('button', { name: `Edit ${label}` })
 
+/** Edit a day, then open its add-a-meal panel. */
+async function openAddPanel(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(editButton(label))
+  await user.click(screen.getByRole('button', { name: `Add a meal on ${label}` }))
+}
+
 beforeEach(() => {
   fetchMock.mockReset()
   global.fetch = fetchMock
@@ -124,16 +130,34 @@ describe('WeekMenu', () => {
 })
 
 describe('WeekMenu editing a day', () => {
-  it('opens the add panel for that day, then closes with Done', async () => {
+  it('shows who is in and an Add a meal button when editing, but no meal panel yet', async () => {
     mockApi()
     await renderMenu()
     const user = userEvent.setup()
 
     await user.click(editButton(DEC_3))
 
-    expect(screen.getByRole('heading', { name: `Add a meal for ${DEC_3}` })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: `Edit ${DEC_3}` }))
+    expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Add a meal on ${DEC_3}` })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /^Add a meal for/ })).not.toBeInTheDocument()
+  })
+
+  it('opens the add panel from Add a meal, closes it with Close, and stops editing with Done', async () => {
+    mockApi()
+    await renderMenu()
+    const user = userEvent.setup()
+    await openAddPanel(user, DEC_3)
+
+    expect(screen.getByRole('heading', { name: `Add a meal for ${DEC_3}` })).toBeInTheDocument()
+    // Who's in is ticked above, not repeated inside the panel
+    expect(screen.getAllByRole('checkbox', { name: 'Sami is in for dinner' })).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('heading', { name: /^Add a meal for/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: `Edit ${DEC_3}` }))
+    expect(screen.queryByRole('checkbox', { name: 'Sami is in for dinner' })).not.toBeInTheDocument()
   })
 
   it('only edits one day at a time', async () => {
@@ -142,8 +166,9 @@ describe('WeekMenu editing a day', () => {
     const user = userEvent.setup()
 
     await user.click(editButton(DEC_2))
-    await user.click(editButton(DEC_3))
+    await openAddPanel(user, DEC_3)
 
+    expect(screen.getAllByRole('checkbox', { name: 'Sami is in for dinner' })).toHaveLength(1)
     expect(screen.getAllByRole('heading', { name: /^Add a meal for/ })).toHaveLength(1)
     expect(screen.getByRole('heading', { name: `Add a meal for ${DEC_3}` })).toBeInTheDocument()
   })
@@ -153,14 +178,15 @@ describe('WeekMenu editing a day', () => {
     await renderMenu()
     const user = userEvent.setup()
 
-    await user.click(editButton(DEC_3))
+    await openAddPanel(user, DEC_3)
     await user.selectOptions(screen.getByLabelText('Choose a meal'), 'Soup')
     await user.click(screen.getByRole('button', { name: 'Add to calendar' }))
 
-    // The panel closes and the meal now shows under Thursday
+    // The panel closes, the day stays open for editing, and the meal shows under Thursday
     expect(await screen.findByText('Soup')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /^Add a meal for/ })).not.toBeInTheDocument()
     expect(screen.getAllByText('Nothing planned')).toHaveLength(6)
+    expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenLastCalledWith(
       '/api/plan',
       expect.objectContaining({
@@ -175,7 +201,7 @@ describe('WeekMenu editing a day', () => {
     await renderMenu()
     const user = userEvent.setup()
 
-    await user.click(editButton(DEC_3))
+    await openAddPanel(user, DEC_3)
     await user.selectOptions(screen.getByLabelText('Choose a meal'), 'Soup')
     await user.click(screen.getByRole('button', { name: 'Add to calendar' }))
 
@@ -229,7 +255,7 @@ describe('WeekMenu who is in for dinner', () => {
     expect(screen.getAllByText(/^In for dinner/)).toHaveLength(1)
   })
 
-  it('lets you change who is in from the Edit panel', async () => {
+  it('lets you change who is in while editing a day', async () => {
     mockApi({ attendance: [{ date: '2026-12-03', memberIds: ['m1'] }] })
     await renderMenu()
     const user = userEvent.setup()
@@ -239,11 +265,29 @@ describe('WeekMenu who is in for dinner', () => {
     expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).toBeChecked()
     await user.click(screen.getByRole('checkbox', { name: 'Alex is in for dinner' }))
 
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Alex is in for dinner' })).toBeChecked()
+    )
+    await user.click(screen.getByRole('button', { name: `Edit ${DEC_3}` })) // Done
     expect(await screen.findByText('In for dinner: Sami, Alex')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/attendance/2026-12-03',
       expect.objectContaining({ method: 'PUT', body: JSON.stringify({ memberIds: ['m1', 'm2'] }) })
     )
+  })
+
+  it('lets you pick who is in without choosing a meal', async () => {
+    mockApi({ meals: [] })
+    await renderMenu()
+    const user = userEvent.setup()
+
+    await user.click(editButton(DEC_3))
+    await user.click(screen.getByRole('checkbox', { name: 'Sami is in for dinner' }))
+    await user.click(screen.getByRole('button', { name: `Edit ${DEC_3}` })) // Done
+
+    expect(await screen.findByText('In for dinner: Sami')).toBeInTheDocument()
+    expect(screen.getAllByText('Nothing planned')).toHaveLength(7)
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/plan', expect.anything())
   })
 
   it('suggests meals that everyone in likes first, without hiding the others', async () => {
@@ -256,7 +300,7 @@ describe('WeekMenu who is in for dinner', () => {
     const user = userEvent.setup()
     await screen.findByText('In for dinner: Sami, Alex')
 
-    await user.click(editButton(DEC_3))
+    await openAddPanel(user, DEC_3)
 
     const names = (label: string) =>
       within(
@@ -273,7 +317,7 @@ describe('WeekMenu who is in for dinner', () => {
     await renderMenu()
     const user = userEvent.setup()
 
-    await user.click(editButton(DEC_3))
+    await openAddPanel(user, DEC_3)
 
     expect(screen.getByLabelText('Choose a meal').querySelector('optgroup')).toBeNull()
     expect(
@@ -389,17 +433,18 @@ describe('WeekMenu next week', () => {
     expect(screen.getByRole('button', { name: 'Next week ›' })).toBeInTheDocument()
   })
 
-  it('closes an open Edit panel when the week changes', async () => {
+  it('stops editing when the week changes', async () => {
     mockRangedApi()
     await renderMenu()
     const user = userEvent.setup()
-    await user.click(editButton(DEC_3))
+    await openAddPanel(user, DEC_3)
     expect(screen.getByRole('heading', { name: /^Add a meal for/ })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Next week ›' }))
 
     await screen.findByRole('heading', { level: 2, name: 'Next week' })
     expect(screen.queryByRole('heading', { name: /^Add a meal for/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /is in for dinner/ })).not.toBeInTheDocument()
   })
 
   it('can plan a meal on a day next week', async () => {
@@ -409,7 +454,7 @@ describe('WeekMenu next week', () => {
     await user.click(screen.getByRole('button', { name: 'Next week ›' }))
     await screen.findByText('Soup')
 
-    await user.click(screen.getByRole('button', { name: 'Edit Thursday 10 December 2026' }))
+    await openAddPanel(user, 'Thursday 10 December 2026')
     await user.selectOptions(screen.getByLabelText('Choose a meal'), 'Tacos')
     await user.click(screen.getByRole('button', { name: 'Add to calendar' }))
 

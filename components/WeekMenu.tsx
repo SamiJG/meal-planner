@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import AddMealPanel from '@/components/AddMealPanel'
+import WhoIsIn from '@/components/WhoIsIn'
 import {
   formatDayMonth,
   formatLongDate,
@@ -39,6 +40,8 @@ function MenuView({ today }: { today: Date }) {
   const [planLoading, setPlanLoading] = useState(true)
   const loading = baseLoading || planLoading
   const [editingKey, setEditingKey] = useState<string | null>(null)
+  // The day whose add-a-meal panel is open. It can only be open on the day being edited.
+  const [addingKey, setAddingKey] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -86,6 +89,7 @@ function MenuView({ today }: { today: Date }) {
   function showWeek(offset: 0 | 1) {
     setWeekOffset(offset)
     setEditingKey(null)
+    setAddingKey(null)
     setError(null)
   }
 
@@ -119,7 +123,7 @@ function MenuView({ today }: { today: Date }) {
     try {
       const entry = await addToPlan(toDateKey(date), mealId)
       setEntries((current) => [...current, entry])
-      setEditingKey(null)
+      setAddingKey(null)
     } catch (err) {
       setError(messageFrom(err))
     } finally {
@@ -135,7 +139,7 @@ function MenuView({ today }: { today: Date }) {
     try {
       const entry = await addToPlan(toDateKey(date), meal.id)
       setEntries((current) => [...current, entry])
-      setEditingKey(null)
+      setAddingKey(null)
     } catch (err) {
       setError(
         `The meal was saved, but could not be added to this day: ${messageFrom(err)}`
@@ -226,14 +230,28 @@ function MenuView({ today }: { today: Date }) {
                     type="button"
                     aria-label={`Edit ${formatLongDate(day)}`}
                     aria-expanded={editing}
-                    onClick={() => setEditingKey(editing ? null : key)}
+                    onClick={() => {
+                      setEditingKey(editing ? null : key)
+                      setAddingKey(null)
+                    }}
                     className="rounded border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
                   >
                     {editing ? 'Done' : 'Edit'}
                   </button>
                 </div>
 
-                {whoIsIn(key).length > 0 && (
+                {editing && (
+                  <div className="mt-3">
+                    <WhoIsIn
+                      members={members}
+                      attendeeIds={whoIsIn(key)}
+                      onChange={(ids) => changeAttendance(day, ids)}
+                      saving={attendance.saving}
+                    />
+                  </div>
+                )}
+
+                {!editing && whoIsIn(key).length > 0 && (
                   <p className="mt-1 font-serif text-sm italic text-gray-600">
                     In for dinner: {whoIsIn(key).map((id) => memberNames.get(id)).join(', ')}
                   </p>
@@ -275,7 +293,20 @@ function MenuView({ today }: { today: Date }) {
                   </ul>
                 )}
 
-                {editing && (
+                {editing && addingKey !== key && (
+                  <div className="mt-4 text-center">
+                    <button
+                      type="button"
+                      aria-label={`Add a meal on ${formatLongDate(day)}`}
+                      onClick={() => setAddingKey(key)}
+                      className="rounded border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
+                    >
+                      Add a meal
+                    </button>
+                  </div>
+                )}
+
+                {editing && addingKey === key && (
                   <AddMealPanel
                     key={key}
                     date={day}
@@ -286,9 +317,10 @@ function MenuView({ today }: { today: Date }) {
                     attendeeIds={whoIsIn(key)}
                     onAttendanceChange={(ids) => changeAttendance(day, ids)}
                     attendanceSaving={attendance.saving}
+                    showAttendance={false}
                     onChoose={(mealId) => addExisting(day, mealId)}
                     onCreated={(meal) => addCreated(day, meal)}
-                    onClose={() => setEditingKey(null)}
+                    onClose={() => setAddingKey(null)}
                   />
                 )}
               </li>
