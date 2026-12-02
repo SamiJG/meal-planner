@@ -69,4 +69,59 @@ describe('JsonFileMemberStore', () => {
     await fs.writeFile(filePath, '[]')
     expect(await store.list()).toEqual([])
   })
+
+  describe('update', () => {
+    it('renames a member and persists the change', async () => {
+      const store = new JsonFileMemberStore(filePath)
+      const member = await store.add('Sami')
+
+      const updated = await store.update(member.id, 'Samir')
+
+      expect(updated).toEqual({ id: member.id, name: 'Samir' })
+      expect(await new JsonFileMemberStore(filePath).list()).toEqual([updated])
+    })
+
+    it('returns null for an unknown id and leaves the file alone', async () => {
+      const store = new JsonFileMemberStore(filePath)
+      const member = await store.add('Sami')
+
+      expect(await store.update('nope', 'Samir')).toBeNull()
+      expect(await store.list()).toEqual([member])
+    })
+  })
+
+  describe('remove', () => {
+    it('removes only the matching member and persists the change', async () => {
+      const store = new JsonFileMemberStore(filePath)
+      const sami = await store.add('Sami')
+      const alex = await store.add('Alex')
+
+      expect(await store.remove(sami.id)).toBe(true)
+
+      expect(await new JsonFileMemberStore(filePath).list()).toEqual([alex])
+    })
+
+    it('returns false for an unknown id', async () => {
+      const store = new JsonFileMemberStore(filePath)
+      const member = await store.add('Sami')
+
+      expect(await store.remove('nope')).toBe(false)
+      expect(await store.list()).toEqual([member])
+    })
+
+    it('handles an add, rename and remove at the same time', async () => {
+      const store = new JsonFileMemberStore(filePath)
+      const a = await store.add('A')
+      const b = await store.add('B')
+
+      await Promise.all([
+        store.update(a.id, 'A2'),
+        store.remove(b.id),
+        store.add('C'),
+      ])
+
+      const names = (await store.list()).map((m) => m.name).sort()
+      expect(names).toEqual(['A2', 'C'])
+    })
+  })
 })

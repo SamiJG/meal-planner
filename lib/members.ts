@@ -32,3 +32,27 @@ export async function addMember(name: string): Promise<FamilyMember> {
   }
   return res.json()
 }
+
+export async function updateMember(
+  id: string,
+  name: string
+): Promise<FamilyMember> {
+  const res = await fetch(`/api/members/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  })
+  if (!res.ok) {
+    throw new Error(await readError(res, 'Could not update family member'))
+  }
+  return res.json()
+}
+
+export async function removeMember(id: string): Promise<void> {
+  const res = await fetch(`/api/members/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+  if (!res.ok) {
+    throw new Error(await readError(res, 'Could not remove family member'))
+  }
+}

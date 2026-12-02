@@ -40,11 +40,13 @@ Requests to `/api/*` on the web app are proxied to the Express server, so the fr
 
 ## API
 
-| Method | Path            | Description                                                        |
-| ------ | --------------- | ------------------------------------------------------------------ |
-| GET    | `/api/health`   | Returns `{ "status": "ok" }`                                       |
-| GET    | `/api/members`  | Lists family members                                               |
-| POST   | `/api/members`  | Adds a member from `{ "name": "..." }` (1 to 50 characters, trimmed) |
+| Method | Path                 | Description                                                          |
+| ------ | -------------------- | -------------------------------------------------------------------- |
+| GET    | `/api/health`        | Returns `{ "status": "ok" }`                                         |
+| GET    | `/api/members`       | Lists family members                                                 |
+| POST   | `/api/members`       | Adds a member from `{ "name": "..." }` (1 to 50 characters, trimmed) |
+| PATCH  | `/api/members/:id`   | Renames a member from `{ "name": "..." }`; 404 if the id is unknown  |
+| DELETE | `/api/members/:id`   | Removes a member (204); 404 if the id is unknown                     |
 
 Family members are stored in a JSON file (`data/members.json` by default, change it with `DATA_FILE`). Storage sits behind the `MemberStore` interface in `server/src/members/types.ts`, so it can be swapped for a database later.
 

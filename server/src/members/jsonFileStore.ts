@@ -26,6 +26,29 @@ export class JsonFileMemberStore implements MemberStore {
     })
   }
 
+  update(id: string, name: string): Promise<FamilyMember | null> {
+    return this.enqueue(async () => {
+      const members = await this.read()
+      const member = members.find((m) => m.id === id)
+      if (!member) return null
+
+      member.name = name
+      await this.write(members)
+      return member
+    })
+  }
+
+  remove(id: string): Promise<boolean> {
+    return this.enqueue(async () => {
+      const members = await this.read()
+      const remaining = members.filter((m) => m.id !== id)
+      if (remaining.length === members.length) return false
+
+      await this.write(remaining)
+      return true
+    })
+  }
+
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const result = this.queue.then(task)
     // Keep the queue alive even if this task fails
