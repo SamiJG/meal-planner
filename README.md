@@ -47,8 +47,17 @@ Requests to `/api/*` on the web app are proxied to the Express server, so the fr
 | POST   | `/api/members`       | Adds a member from `{ "name": "..." }` (1 to 50 characters, trimmed) |
 | PATCH  | `/api/members/:id`   | Renames a member from `{ "name": "..." }`; 404 if the id is unknown  |
 | DELETE | `/api/members/:id`   | Removes a member (204); 404 if the id is unknown                     |
+| GET    | `/api/meals`         | Lists meals, each with `likedBy` (ids of the members who like it)    |
+| POST   | `/api/meals`         | Adds a meal from `{ "title": "...", "likedBy": ["<member id>"] }` (title 1 to 100 characters, trimmed; `likedBy` optional, ids must be existing members) |
 
-Family members are stored in a JSON file (`data/members.json` by default, change it with `DATA_FILE`). Storage sits behind the `MemberStore` interface in `server/src/members/types.ts`, so it can be swapped for a database later.
+Data is stored in JSON files: family members in `data/members.json` (change with `DATA_FILE`) and meals in `data/meals.json` (change with `MEALS_FILE`). Storage sits behind the `MemberStore` and `MealStore` interfaces, so it can be swapped for a database later.
+
+## Pages
+
+| Path      | What it does                                                    |
+| --------- | --------------------------------------------------------------- |
+| `/`       | Family members: add, rename and remove                          |
+| `/meals`  | Meals: add a meal and tick which family members like it         |
 
 ## Scripts
 

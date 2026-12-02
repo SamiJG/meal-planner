@@ -1,4 +1,7 @@
 import express, { type ErrorRequestHandler, type Express } from 'express'
+import { InMemoryMealStore } from './meals/inMemoryStore'
+import { mealsRouter } from './meals/routes'
+import type { MealStore } from './meals/types'
 import { InMemoryMemberStore } from './members/inMemoryStore'
 import { membersRouter } from './members/routes'
 import type { MemberStore } from './members/types'
@@ -6,6 +9,8 @@ import type { MemberStore } from './members/types'
 export interface AppDependencies {
   /** Defaults to a non-persistent in-memory store. */
   memberStore?: MemberStore
+  /** Defaults to a non-persistent in-memory store. */
+  mealStore?: MealStore
 }
 
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
@@ -26,6 +31,7 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
  */
 export function createApp({
   memberStore = new InMemoryMemberStore(),
+  mealStore = new InMemoryMealStore(),
 }: AppDependencies = {}): Express {
   const app = express()
 
@@ -36,6 +42,7 @@ export function createApp({
   })
 
   app.use('/api/members', membersRouter(memberStore))
+  app.use('/api/meals', mealsRouter(mealStore, memberStore))
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })

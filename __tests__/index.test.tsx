@@ -34,4 +34,14 @@ describe('Home page', () => {
     ).toBeInTheDocument()
     await screen.findByText(/no family members yet/i)
   })
+
+  it('links to the meals page', async () => {
+    render(<Home />)
+
+    expect(screen.getByRole('link', { name: 'Meals' })).toHaveAttribute(
+      'href',
+      '/meals'
+    )
+    await screen.findByText(/no family members yet/i)
+  })
 })
