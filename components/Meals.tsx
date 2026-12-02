@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import MealForm from '@/components/MealForm'
-import { getMeals, type Meal } from '@/lib/meals'
+import { addMeal, getMeals, updateMeal, type Meal } from '@/lib/meals'
 import { getMembers, type FamilyMember } from '@/lib/members'
 
 function messageFrom(err: unknown): string {
@@ -12,6 +12,7 @@ export default function Meals() {
   const [meals, setMeals] = useState<Meal[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -51,9 +52,11 @@ export default function Meals() {
 
       <div className="mt-4">
         <MealForm
+          label="Add a meal"
           members={members}
           membersLoading={loading}
-          onAdded={(meal) => setMeals((current) => [...current, meal])}
+          save={addMeal}
+          onSaved={(meal) => setMeals((current) => [...current, meal])}
         />
       </div>
 
@@ -71,15 +74,66 @@ export default function Meals() {
       ) : (
         <ul className="mt-2 divide-y divide-gray-200 rounded border border-gray-200">
           {meals.map((meal) => {
+            if (meal.id === editingId) {
+              return (
+                <li key={meal.id} className="px-3 py-3">
+                  <MealForm
+                    label={`Edit ${meal.title}`}
+                    meal={meal}
+                    members={members}
+                    membersLoading={false}
+                    submitLabel="Save"
+                    save={(values) => updateMeal(meal.id, values)}
+                    onSaved={(saved) => {
+                      setMeals((current) =>
+                        current.map((m) => (m.id === saved.id ? saved : m))
+                      )
+                      setEditingId(null)
+                    }}
+                    onCancel={() => setEditingId(null)}
+                  />
+                </li>
+              )
+            }
+
             const names = likedByNames(meal)
             return (
-              <li key={meal.id} className="px-3 py-2">
-                <p className="font-medium">{meal.title}</p>
-                <p className="text-sm text-gray-600">
-                  {names.length > 0
-                    ? `Liked by ${names.join(', ')}`
-                    : 'Nobody has been marked as liking this yet'}
-                </p>
+              <li
+                key={meal.id}
+                className="flex items-start justify-between gap-2 px-3 py-2"
+              >
+                <div>
+                  <p className="font-medium">{meal.title}</p>
+                  <p className="text-sm text-gray-600">
+                    {names.length > 0
+                      ? `Liked by ${names.join(', ')}`
+                      : 'Nobody has been marked as liking this yet'}
+                  </p>
+                  {meal.ingredients.length > 0 && (
+                    <>
+                      <p className="mt-1 text-sm font-medium text-gray-700">
+                        Ingredients
+                      </p>
+                      <ul
+                        aria-label={`Ingredients for ${meal.title}`}
+                        className="list-disc pl-5 text-sm text-gray-600"
+                      >
+                        {meal.ingredients.map((ingredient, index) => (
+                          <li key={index}>{ingredient}</li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Edit ${meal.title}`}
+                  disabled={editingId !== null}
+                  onClick={() => setEditingId(meal.id)}
+                  className="rounded border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Edit
+                </button>
               </li>
             )
           })}

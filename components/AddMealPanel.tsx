@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import MealForm from '@/components/MealForm'
 import { formatLongDate } from '@/lib/dates'
-import type { Meal } from '@/lib/meals'
+import { addMeal, type Meal } from '@/lib/meals'
 import type { FamilyMember } from '@/lib/members'
 
 interface AddMealPanelProps {
@@ -91,9 +91,11 @@ export default function AddMealPanel({
       </h4>
       <div className="mt-2">
         <MealForm
+          label="Create a new meal"
           members={members}
           membersLoading={membersLoading}
-          onAdded={onCreated}
+          save={addMeal}
+          onSaved={onCreated}
           submitLabel="Create and add to calendar"
         />
       </div>

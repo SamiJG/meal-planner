@@ -23,8 +23,8 @@ const members = [
   { id: 'm1', name: 'Sami' },
   { id: 'm2', name: 'Alex' },
 ]
-const tacos = { id: '1', title: 'Tacos', likedBy: ['m1'] }
-const soup = { id: '2', title: 'Soup', likedBy: [] }
+const tacos = { id: '1', title: 'Tacos', likedBy: ['m1'], ingredients: [] }
+const soup = { id: '2', title: 'Soup', likedBy: [], ingredients: [] }
 
 /** Answers each endpoint the calendar uses. The POST and DELETE replies can be overridden. */
 function mockApi({
@@ -288,13 +288,14 @@ describe('Calendar add meal panel', () => {
   it('creates a new meal and puts it on the day', async () => {
     mockApi({
       meals: [],
-      mealPost: jsonResponse({ id: '7', title: 'Pasta', likedBy: ['m1'] }, 201),
+      mealPost: jsonResponse({ id: '7', title: 'Pasta', likedBy: ['m1'], ingredients: ['Penne'] }, 201),
       planPost: jsonResponse({ id: 'p1', date: '2026-12-02', mealId: '7' }, 201),
     })
     const user = await openPanel()
 
     await user.type(screen.getByLabelText('Meal title'), 'Pasta')
     await user.click(await screen.findByRole('checkbox', { name: 'Sami' }))
+    await user.type(screen.getByLabelText('Ingredients (one per line)'), 'Penne')
     await user.click(
       screen.getByRole('button', { name: 'Create and add to calendar' })
     )
@@ -307,7 +308,7 @@ describe('Calendar add meal panel', () => {
       '/api/meals',
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ title: 'Pasta', likedBy: ['m1'] }),
+        body: JSON.stringify({ title: 'Pasta', likedBy: ['m1'], ingredients: ['Penne'] }),
       })
     )
     expect(fetchMock).toHaveBeenLastCalledWith(
@@ -322,7 +323,7 @@ describe('Calendar add meal panel', () => {
   it('offers the new meal in the list when it was saved but not planned', async () => {
     mockApi({
       meals: [],
-      mealPost: jsonResponse({ id: '7', title: 'Pasta', likedBy: [] }, 201),
+      mealPost: jsonResponse({ id: '7', title: 'Pasta', likedBy: [], ingredients: [] }, 201),
       planPost: serverError(),
     })
     const user = await openPanel()

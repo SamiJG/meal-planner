@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { promises as fs } from 'fs'
 import path from 'path'
-import type { Meal, MealStore, NewMeal } from './types'
+import type { Meal, MealChanges, MealStore, NewMeal } from './types'
 
 /**
  * Keeps meals in a single JSON file.
@@ -16,11 +16,32 @@ export class JsonFileMealStore implements MealStore {
     return this.enqueue(() => this.read())
   }
 
-  add({ title, likedBy }: NewMeal): Promise<Meal> {
+  add({ title, likedBy, ingredients }: NewMeal): Promise<Meal> {
     return this.enqueue(async () => {
       const meals = await this.read()
-      const meal = { id: randomUUID(), title, likedBy: [...likedBy] }
+      const meal = {
+        id: randomUUID(),
+        title,
+        likedBy: [...likedBy],
+        ingredients: [...ingredients],
+      }
       meals.push(meal)
+      await this.write(meals)
+      return meal
+    })
+  }
+
+  update(id: string, changes: MealChanges): Promise<Meal | null> {
+    return this.enqueue(async () => {
+      const meals = await this.read()
+      const meal = meals.find((m) => m.id === id)
+      if (!meal) return null
+
+      if (changes.title !== undefined) meal.title = changes.title
+      if (changes.likedBy !== undefined) meal.likedBy = [...changes.likedBy]
+      if (changes.ingredients !== undefined) {
+        meal.ingredients = [...changes.ingredients]
+      }
       await this.write(meals)
       return meal
     })
@@ -36,7 +57,11 @@ export class JsonFileMealStore implements MealStore {
   private async read(): Promise<Meal[]> {
     try {
       const raw = await fs.readFile(this.filePath, 'utf8')
-      return JSON.parse(raw) as Meal[]
+      // Meals saved before ingredients existed have none, so give them an empty list
+      return (JSON.parse(raw) as Partial<Meal>[]).map((meal) => ({
+        ...meal,
+        ingredients: meal.ingredients ?? [],
+      })) as Meal[]
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return []
       throw err

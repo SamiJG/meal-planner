@@ -5,8 +5,8 @@ import type { PlanStore } from '../src/plan/types'
 
 async function setup() {
   const mealStore = new InMemoryMealStore()
-  const tacos = await mealStore.add({ title: 'Tacos', likedBy: [] })
-  const soup = await mealStore.add({ title: 'Soup', likedBy: [] })
+  const tacos = await mealStore.add({ title: 'Tacos', likedBy: [], ingredients: [] })
+  const soup = await mealStore.add({ title: 'Soup', likedBy: [], ingredients: [] })
   const app = createApp({ mealStore })
   return { app, tacos, soup }
 }
@@ -173,7 +173,7 @@ describe('POST /api/plan', () => {
       },
     }
     const mealStore = new InMemoryMealStore()
-    const meal = await mealStore.add({ title: 'Tacos', likedBy: [] })
+    const meal = await mealStore.add({ title: 'Tacos', likedBy: [], ingredients: [] })
     const app = createApp({ mealStore, planStore: failingStore })
 
     const res = await request(app)

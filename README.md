@@ -47,8 +47,9 @@ Requests to `/api/*` on the web app are proxied to the Express server, so the fr
 | POST   | `/api/members`       | Adds a member from `{ "name": "..." }` (1 to 50 characters, trimmed) |
 | PATCH  | `/api/members/:id`   | Renames a member from `{ "name": "..." }`; 404 if the id is unknown  |
 | DELETE | `/api/members/:id`   | Removes a member (204); 404 if the id is unknown                     |
-| GET    | `/api/meals`         | Lists meals, each with `likedBy` (ids of the members who like it)    |
-| POST   | `/api/meals`         | Adds a meal from `{ "title": "...", "likedBy": ["<member id>"] }` (title 1 to 100 characters, trimmed; `likedBy` optional, ids must be existing members) |
+| GET    | `/api/meals`         | Lists meals, each with `likedBy` (ids of the members who like it) and `ingredients` |
+| POST   | `/api/meals`         | Adds a meal from `{ "title": "...", "likedBy": ["<member id>"], "ingredients": ["..."] }` (title 1 to 100 characters, trimmed; `likedBy` and `ingredients` optional; ids must be existing members; up to 50 ingredients of 100 characters each, blanks dropped) |
+| PATCH  | `/api/meals/:id`     | Changes a meal. Send any of `title`, `likedBy`, `ingredients`; fields left out stay as they are. Same rules as POST; 404 if the meal doesn't exist |
 | GET    | `/api/plan`          | Lists the meals planned on the calendar in date order. Optional `from` and `to` (`YYYY-MM-DD`, inclusive) limit the range |
 | POST   | `/api/plan`          | Plans a meal on a day from `{ "date": "YYYY-MM-DD", "mealId": "<meal id>" }`; the date must be real and the meal must exist. A day can have more than one meal |
 | DELETE | `/api/plan/:id`      | Takes a planned meal off the calendar (204); 404 if the id is unknown |
@@ -61,7 +62,7 @@ Data is stored in JSON files: family members in `data/members.json` (change with
 | --------- | --------------------------------------------------------------- |
 | `/`       | Home: a month calendar. Click **+** on a day to add a meal from the list, or create a new meal right there. **×** takes a meal off a day |
 | `/family` | Family members: add, rename and remove                          |
-| `/meals`  | Meals: add a meal and tick which family members like it         |
+| `/meals`  | Meals: add a meal with its ingredients, tick who likes it, and edit it later |
 
 All pages have Calendar, Family and Meals links at the top.
 
