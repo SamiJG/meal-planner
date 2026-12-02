@@ -16,6 +16,9 @@
 /build
 /server/dist/
 
+# local data (family members, etc.)
+/data/
+
 # misc
 .DS_Store
 *.pem

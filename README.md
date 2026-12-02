@@ -15,11 +15,14 @@ Plan meals for every day based on who is in and what they like, then do the onli
 
 ```
 pages/        Next.js pages
+components/   React components
+lib/          Frontend helpers (API calls)
 styles/       Tailwind entry (globals.css)
 __tests__/    Frontend tests (Jest + RTL)
 server/
-  src/        Express app (app.ts) and entry point (index.ts)
+  src/        Express app (app.ts), entry point (index.ts), members/ (store + routes)
   tests/      Backend tests (Jest + supertest)
+data/         Saved data, created at runtime (git-ignored)
 ```
 
 ## Getting started
@@ -34,6 +37,16 @@ npm run dev
 - API: http://localhost:4000 (health check at `/api/health`)
 
 Requests to `/api/*` on the web app are proxied to the Express server, so the frontend can call `/api/...` without CORS setup.
+
+## API
+
+| Method | Path            | Description                                                        |
+| ------ | --------------- | ------------------------------------------------------------------ |
+| GET    | `/api/health`   | Returns `{ "status": "ok" }`                                       |
+| GET    | `/api/members`  | Lists family members                                               |
+| POST   | `/api/members`  | Adds a member from `{ "name": "..." }` (1 to 50 characters, trimmed) |
+
+Family members are stored in a JSON file (`data/members.json` by default, change it with `DATA_FILE`). Storage sits behind the `MemberStore` interface in `server/src/members/types.ts`, so it can be swapped for a database later.
 
 ## Scripts
 

@@ -1,4 +1,5 @@
 import Head from 'next/head'
+import FamilyMembers from '@/components/FamilyMembers'
 
 export default function Home() {
   return (
@@ -12,12 +13,17 @@ export default function Home() {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" href="/favicon.ico" />
       </Head>
-      <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center gap-4 p-8 text-center">
-        <h1 className="text-4xl font-bold text-gray-900">Family Meal Planner</h1>
-        <p className="text-lg text-gray-600">
-          Plan meals for every day based on who&apos;s in and what they like,
-          then do the online shop.
-        </p>
+      <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-center gap-10 p-8 pt-16">
+        <header className="text-center">
+          <h1 className="text-4xl font-bold text-gray-900">
+            Family Meal Planner
+          </h1>
+          <p className="mt-4 text-lg text-gray-600">
+            Plan meals for every day based on who&apos;s in and what they like,
+            then do the online shop.
+          </p>
+        </header>
+        <FamilyMembers />
       </main>
     </>
   )
