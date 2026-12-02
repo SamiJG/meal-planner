@@ -9,6 +9,7 @@ import {
   WEEKDAY_NAMES,
 } from '@/lib/dates'
 import { getMeals, type Meal } from '@/lib/meals'
+import { useAttendance } from '@/lib/useAttendance'
 import { getMembers, type FamilyMember } from '@/lib/members'
 import {
   addToPlan,
@@ -42,6 +43,7 @@ function CalendarView({ today }: { today: Date }) {
   const from = toDateKey(weeks[0][0])
   const to = toDateKey(weeks[weeks.length - 1][6])
   const todayKey = toDateKey(today)
+  const attendance = useAttendance(from, to)
 
   useEffect(() => {
     let cancelled = false
@@ -79,6 +81,24 @@ function CalendarView({ today }: { today: Date }) {
       cancelled = true
     }
   }, [from, to])
+
+  const memberNames = useMemo(
+    () => new Map(members.map((member): [string, string] => [member.id, member.name])),
+    [members]
+  )
+  // Family members can be removed later, so ids that are no longer members are skipped
+  function whoIsIn(key: string): string[] {
+    return (attendance.byDate.get(key) ?? []).filter((id) => memberNames.has(id))
+  }
+
+  async function changeAttendance(date: Date, memberIds: string[]) {
+    setError(null)
+    try {
+      await attendance.setIn(toDateKey(date), memberIds)
+    } catch (err) {
+      setError(messageFrom(err))
+    }
+  }
 
   const mealsById = useMemo(
     () => new Map(meals.map((meal): [string, Meal] => [meal.id, meal])),
@@ -185,9 +205,9 @@ function CalendarView({ today }: { today: Date }) {
         </div>
       </div>
 
-      {error && (
+      {(error ?? attendance.loadError) && (
         <p role="alert" className="mt-2 text-sm text-red-600">
-          {error}
+          {error ?? attendance.loadError}
         </p>
       )}
 
@@ -243,6 +263,11 @@ function CalendarView({ today }: { today: Date }) {
                           +
                         </button>
                       </div>
+                      {whoIsIn(key).length > 0 && (
+                        <p className="mt-1 break-words text-xs italic text-gray-600">
+                          In: {whoIsIn(key).map((id) => memberNames.get(id)).join(', ')}
+                        </p>
+                      )}
                       <ul className="mt-1 space-y-1">
                         {dayEntries.map((entry) => {
                           const title =
@@ -283,6 +308,9 @@ function CalendarView({ today }: { today: Date }) {
           members={members}
           membersLoading={baseLoading}
           busy={busy}
+          attendeeIds={whoIsIn(selectedKey ?? '')}
+          onAttendanceChange={(ids) => changeAttendance(selected, ids)}
+          attendanceSaving={attendance.saving}
           onChoose={(mealId) => addExisting(selected, mealId)}
           onCreated={(meal) => addCreated(selected, meal)}
           onClose={() => setSelected(null)}

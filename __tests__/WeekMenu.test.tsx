@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import WeekMenu from '@/components/WeekMenu'
 
@@ -14,18 +14,23 @@ function jsonResponse(body: unknown, status = 200) {
 }
 const serverError = () => jsonResponse({ error: 'Internal server error' }, 500)
 
-const members = [{ id: 'm1', name: 'Sami' }]
+const members = [
+  { id: 'm1', name: 'Sami' },
+  { id: 'm2', name: 'Alex' },
+]
 const tacos = { id: '1', title: 'Tacos', likedBy: ['m1'], ingredients: ['Tortillas', 'Beef'] }
 const soup = { id: '2', title: 'Soup', likedBy: [], ingredients: [] }
 
 function mockApi({
   meals = [tacos, soup],
   plan = [],
+  attendance = [],
   planPost = serverError(),
   planDelete = jsonResponse(null, 204),
 }: {
   meals?: unknown[]
   plan?: unknown[]
+  attendance?: unknown[]
   planPost?: ReturnType<typeof jsonResponse>
   planDelete?: ReturnType<typeof jsonResponse>
 } = {}) {
@@ -34,6 +39,10 @@ function mockApi({
     if (url === '/api/members') return jsonResponse(members)
     if (url === '/api/meals') return jsonResponse(meals)
     if (url.startsWith('/api/plan?')) return jsonResponse(plan)
+    if (url.startsWith('/api/attendance?')) return jsonResponse(attendance)
+    if (url.startsWith('/api/attendance/') && method === 'PUT') {
+      return jsonResponse({ date: url.split('/').pop(), memberIds: JSON.parse(String(init?.body)).memberIds })
+    }
     if (url === '/api/plan' && method === 'POST') return planPost
     if (url.startsWith('/api/plan/') && method === 'DELETE') return planDelete
     throw new Error(`Unexpected request: ${method} ${url}`)
@@ -201,5 +210,95 @@ describe('WeekMenu editing a day', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Internal server error')
     expect(screen.getByText('Soup')).toBeInTheDocument()
+  })
+})
+
+describe('WeekMenu who is in for dinner', () => {
+  it('loads who is in for this week only', async () => {
+    mockApi()
+    await renderMenu()
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/attendance?from=2026-11-30&to=2026-12-06')
+  })
+
+  it('shows who is in under their day, and nothing on other days', async () => {
+    mockApi({ attendance: [{ date: '2026-12-03', memberIds: ['m1', 'm2'] }] })
+    await renderMenu()
+
+    expect(await screen.findByText('In for dinner: Sami, Alex')).toBeInTheDocument()
+    expect(screen.getAllByText(/^In for dinner/)).toHaveLength(1)
+  })
+
+  it('lets you change who is in from the Edit panel', async () => {
+    mockApi({ attendance: [{ date: '2026-12-03', memberIds: ['m1'] }] })
+    await renderMenu()
+    const user = userEvent.setup()
+    await screen.findByText('In for dinner: Sami')
+
+    await user.click(editButton(DEC_3))
+    expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).toBeChecked()
+    await user.click(screen.getByRole('checkbox', { name: 'Alex is in for dinner' }))
+
+    expect(await screen.findByText('In for dinner: Sami, Alex')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/attendance/2026-12-03',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ memberIds: ['m1', 'm2'] }) })
+    )
+  })
+
+  it('suggests meals that everyone in likes first, without hiding the others', async () => {
+    const both = { id: '3', title: 'Stew', likedBy: ['m1', 'm2'], ingredients: [] }
+    mockApi({
+      meals: [tacos, soup, both],
+      attendance: [{ date: '2026-12-03', memberIds: ['m1', 'm2'] }],
+    })
+    await renderMenu()
+    const user = userEvent.setup()
+    await screen.findByText('In for dinner: Sami, Alex')
+
+    await user.click(editButton(DEC_3))
+
+    const names = (label: string) =>
+      within(
+        screen.getByLabelText('Choose a meal').querySelector(`optgroup[label="${label}"]`) as HTMLElement
+      )
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    expect(names("Suggested for who's in")).toEqual(['Stew'])
+    expect(names('Other meals')).toEqual(['Tacos', 'Soup'])
+  })
+
+  it('has no suggestions on a day where nobody is picked', async () => {
+    mockApi()
+    await renderMenu()
+    const user = userEvent.setup()
+
+    await user.click(editButton(DEC_3))
+
+    expect(screen.getByLabelText('Choose a meal').querySelector('optgroup')).toBeNull()
+    expect(
+      within(screen.getByLabelText('Choose a meal')).getAllByRole('option').map((o) => o.textContent)
+    ).toEqual(['Select a meal…', 'Tacos', 'Soup'])
+  })
+
+  it('shows the error and keeps the old list when saving fails', async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/members') return jsonResponse(members)
+      if (url === '/api/meals') return jsonResponse([])
+      if (url.startsWith('/api/plan?') || url.startsWith('/api/attendance?')) return jsonResponse([])
+      if (init?.method === 'PUT') return serverError()
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    await renderMenu()
+    const user = userEvent.setup()
+
+    await user.click(editButton(DEC_3))
+    await user.click(screen.getByRole('checkbox', { name: 'Sami is in for dinner' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Internal server error')
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Sami is in for dinner' })).not.toBeChecked()
+    )
+    expect(screen.queryByText(/^In for dinner/)).not.toBeInTheDocument()
   })
 })

@@ -51,15 +51,17 @@ Requests to `/api/*` on the web app are proxied to the Express server, so the fr
 | GET    | `/api/plan`          | Lists the meals planned on the calendar in date order. Optional `from` and `to` (`YYYY-MM-DD`, inclusive) limit the range |
 | POST   | `/api/plan`          | Plans a meal on a day from `{ "date": "YYYY-MM-DD", "mealId": "<meal id>" }`; the date must be real and the meal must exist. A day can have more than one meal |
 | DELETE | `/api/plan/:id`      | Takes a planned meal off the calendar (204); 404 if the id is unknown |
+| GET    | `/api/attendance`    | Lists the days that have someone in for dinner, as `{ "date", "memberIds" }` in date order. Optional `from` and `to` (`YYYY-MM-DD`, inclusive) |
+| PUT    | `/api/attendance/:date` | Sets who is in for dinner on a day from `{ "memberIds": ["<member id>"] }`, replacing what was there. Ids must be existing members; an empty list clears the day |
 
-Data is stored in JSON files: family members in `data/members.json` (change with `DATA_FILE`), meals in `data/meals.json` (`MEALS_FILE`) and the calendar in `data/plan.json` (`PLAN_FILE`). Storage sits behind the `MemberStore`, `MealStore` and `PlanStore` interfaces, so it can be swapped for a database later.
+Data is stored in JSON files: family members in `data/members.json` (change with `DATA_FILE`), meals in `data/meals.json` (`MEALS_FILE`), the calendar in `data/plan.json` (`PLAN_FILE`) and who is in for dinner in `data/attendance.json` (`ATTENDANCE_FILE`). Storage sits behind the `MemberStore`, `MealStore`, `PlanStore` and `AttendanceStore` interfaces, so it can be swapped for a database later.
 
 ## Pages
 
 | Path      | What it does                                                    |
 | --------- | --------------------------------------------------------------- |
-| `/`       | Home: this week (Monday to Sunday) laid out like a menu. **Edit** on a day lets you add a meal to it or take one off |
-| `/calendar` | A month calendar. Click **+** on a day to add a meal from the list, or create a new meal right there. **×** takes a meal off a day |
+| `/`       | Home: this week (Monday to Sunday) laid out like a menu. **Edit** on a day lets you say who is in for dinner, add a meal to it or take one off |
+| `/calendar` | A month calendar. Click **+** on a day to say who is in for dinner and add a meal from the list, or create a new meal right there. **×** takes a meal off a day |
 | `/family` | Family members: add, rename and remove                          |
 | `/meals`  | Meals: add a meal with its ingredients, tick who likes it, and edit it later |
 
@@ -77,3 +79,7 @@ All pages have Calendar, Family and Meals links at the top.
 | `npm run test:api`   | Backend tests only                            |
 | `npm run lint`       | Lint with ESLint (Next.js config)             |
 | `npm run typecheck`  | Type-check the web app and the server         |
+
+### Meal suggestions
+
+When you add a meal to a day, tick who is in for dinner first. Meals that everyone who is in likes are listed at the top as suggestions. Nothing is ever hidden: the other meals are still listed below, and with nobody ticked every meal is listed with no suggestions.

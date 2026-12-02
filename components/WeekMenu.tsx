@@ -9,6 +9,7 @@ import {
   weekDays,
 } from '@/lib/dates'
 import { getMeals, type Meal } from '@/lib/meals'
+import { useAttendance } from '@/lib/useAttendance'
 import { getMembers, type FamilyMember } from '@/lib/members'
 import { addToPlan, getPlan, removeFromPlan, type PlanEntry } from '@/lib/plan'
 
@@ -22,6 +23,7 @@ function MenuView({ today }: { today: Date }) {
   const to = toDateKey(days[6])
   const todayKey = toDateKey(today)
 
+  const attendance = useAttendance(from, to)
   const [meals, setMeals] = useState<Meal[]>([])
   const [members, setMembers] = useState<FamilyMember[]>([])
   const [entries, setEntries] = useState<PlanEntry[]>([])
@@ -56,6 +58,24 @@ function MenuView({ today }: { today: Date }) {
     () => new Map(meals.map((meal): [string, Meal] => [meal.id, meal])),
     [meals]
   )
+
+  const memberNames = useMemo(
+    () => new Map(members.map((member): [string, string] => [member.id, member.name])),
+    [members]
+  )
+  // Family members can be removed later, so ids that are no longer members are skipped
+  function whoIsIn(key: string): string[] {
+    return (attendance.byDate.get(key) ?? []).filter((id) => memberNames.has(id))
+  }
+
+  async function changeAttendance(date: Date, memberIds: string[]) {
+    setError(null)
+    try {
+      await attendance.setIn(toDateKey(date), memberIds)
+    } catch (err) {
+      setError(messageFrom(err))
+    }
+  }
 
   async function addExisting(date: Date, mealId: string) {
     setBusy(true)
@@ -116,9 +136,9 @@ function MenuView({ today }: { today: Date }) {
         </p>
       </div>
 
-      {error && (
+      {(error ?? attendance.loadError) && (
         <p role="alert" className="mt-4 text-center text-sm text-red-600">
-          {error}
+          {error ?? attendance.loadError}
         </p>
       )}
 
@@ -158,6 +178,12 @@ function MenuView({ today }: { today: Date }) {
                     {editing ? 'Done' : 'Edit'}
                   </button>
                 </div>
+
+                {whoIsIn(key).length > 0 && (
+                  <p className="mt-1 font-serif text-sm italic text-gray-600">
+                    In for dinner: {whoIsIn(key).map((id) => memberNames.get(id)).join(', ')}
+                  </p>
+                )}
 
                 {dayEntries.length === 0 ? (
                   <p className="mt-2 text-center font-serif italic text-gray-400">
@@ -203,6 +229,9 @@ function MenuView({ today }: { today: Date }) {
                     members={members}
                     membersLoading={loading}
                     busy={busy}
+                    attendeeIds={whoIsIn(key)}
+                    onAttendanceChange={(ids) => changeAttendance(day, ids)}
+                    attendanceSaving={attendance.saving}
                     onChoose={(mealId) => addExisting(day, mealId)}
                     onCreated={(meal) => addCreated(day, meal)}
                     onClose={() => setEditingKey(null)}

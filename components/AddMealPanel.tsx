@@ -3,6 +3,7 @@ import MealForm from '@/components/MealForm'
 import { formatLongDate } from '@/lib/dates'
 import { addMeal, type Meal } from '@/lib/meals'
 import type { FamilyMember } from '@/lib/members'
+import { splitSuggested } from '@/lib/suggestions'
 
 interface AddMealPanelProps {
   date: Date
@@ -10,6 +11,11 @@ interface AddMealPanelProps {
   members: FamilyMember[]
   membersLoading: boolean
   busy: boolean
+  /** Ids of the family members in for dinner on this day. */
+  attendeeIds: string[]
+  /** Called with the new list when someone is ticked or unticked. */
+  onAttendanceChange: (memberIds: string[]) => void
+  attendanceSaving: boolean
   /** Add a meal that is already in the list. */
   onChoose: (mealId: string) => void
   /** A new meal was created here and should go on the calendar. */
@@ -24,11 +30,29 @@ export default function AddMealPanel({
   members,
   membersLoading,
   busy,
+  attendeeIds,
+  onAttendanceChange,
+  attendanceSaving,
   onChoose,
   onCreated,
   onClose,
 }: AddMealPanelProps) {
   const [mealId, setMealId] = useState('')
+  const { suggested, others } = splitSuggested(meals, attendeeIds)
+
+  function toggle(memberId: string) {
+    onAttendanceChange(
+      attendeeIds.includes(memberId)
+        ? attendeeIds.filter((id) => id !== memberId)
+        : [...attendeeIds, memberId]
+    )
+  }
+
+  const option = (meal: Meal) => (
+    <option key={meal.id} value={meal.id}>
+      {meal.title}
+    </option>
+  )
 
   return (
     <section
@@ -47,6 +71,27 @@ export default function AddMealPanel({
           Close
         </button>
       </div>
+
+      {members.length > 0 && (
+        <fieldset className="mt-4" disabled={attendanceSaving}>
+          <legend className="text-sm font-medium text-gray-700">
+            Who&apos;s in for dinner?
+          </legend>
+          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            {members.map((member) => (
+              <label key={member.id} className="flex items-center gap-1 text-gray-800">
+                <input
+                  type="checkbox"
+                  aria-label={`${member.name} is in for dinner`}
+                  checked={attendeeIds.includes(member.id)}
+                  onChange={() => toggle(member.id)}
+                />
+                {member.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       {meals.length === 0 ? (
         <p className="mt-4 text-gray-600">
@@ -68,12 +113,24 @@ export default function AddMealPanel({
               className="mt-1 w-full rounded border border-gray-300 px-3 py-2"
             >
               <option value="">Select a meal…</option>
-              {meals.map((meal) => (
-                <option key={meal.id} value={meal.id}>
-                  {meal.title}
-                </option>
-              ))}
+              {suggested.length > 0 ? (
+                <>
+                  <optgroup label="Suggested for who's in">
+                    {suggested.map(option)}
+                  </optgroup>
+                  {others.length > 0 && (
+                    <optgroup label="Other meals">{others.map(option)}</optgroup>
+                  )}
+                </>
+              ) : (
+                others.map(option)
+              )}
             </select>
+            {attendeeIds.length > 0 && suggested.length === 0 && (
+              <p className="mt-1 text-sm text-gray-500">
+                No meal is liked by everyone who&apos;s in, so every meal is listed.
+              </p>
+            )}
           </div>
           <button
             type="button"
