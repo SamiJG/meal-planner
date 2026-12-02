@@ -82,3 +82,28 @@ export function monthGrid(year: number, month: number): Date[][] {
   }
   return weeks
 }
+
+/** The seven days, Monday to Sunday, of the week that contains `date`. */
+export function weekDays(date: Date): Date[] {
+  const start = date.getDate() - mondayIndex(date)
+  return Array.from(
+    { length: 7 },
+    (_, offset) => new Date(date.getFullYear(), date.getMonth(), start + offset)
+  )
+}
+
+/** For example "2 December". */
+export function formatDayMonth(date: Date): string {
+  return `${date.getDate()} ${MONTH_NAMES[date.getMonth()]}`
+}
+
+/** For example "30 November to 6 December 2026". The year shows on both ends if the week spans two. */
+export function formatWeekRange(days: Date[]): string {
+  const first = days[0]
+  const last = days[days.length - 1]
+  const start =
+    first.getFullYear() === last.getFullYear()
+      ? formatDayMonth(first)
+      : `${formatDayMonth(first)} ${first.getFullYear()}`
+  return `${start} to ${formatDayMonth(last)} ${last.getFullYear()}`
+}

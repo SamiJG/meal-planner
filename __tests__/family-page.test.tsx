@@ -22,10 +22,14 @@ describe('Family page', () => {
     await screen.findByText(/no family members yet/i)
   })
 
-  it('links back to the calendar and across to meals', async () => {
+  it('links back to this week, the calendar and across to meals', async () => {
     render(<FamilyPage />)
 
-    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute(
+      'href',
+      '/calendar'
+    )
+    expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('link', { name: 'Meals' })).toHaveAttribute(
       'href',
       '/meals'

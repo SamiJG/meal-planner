@@ -4,6 +4,9 @@ import {
   formatMonth,
   monthGrid,
   toDateKey,
+  weekDays,
+  formatDayMonth,
+  formatWeekRange,
 } from '@/lib/dates'
 
 describe('toDateKey', () => {
@@ -98,5 +101,50 @@ describe('monthGrid', () => {
         expect(inMonth).toHaveLength(new Date(year, month + 1, 0).getDate())
       }
     }
+  })
+})
+
+describe('weekDays', () => {
+  const keys = (date: Date) => weekDays(date).map(toDateKey)
+
+  it('runs Monday to Sunday around a midweek day', () => {
+    expect(keys(new Date(2026, 11, 2))).toEqual([
+      '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03',
+      '2026-12-04', '2026-12-05', '2026-12-06',
+    ])
+  })
+
+  it('starts on the given day when it is a Monday and ends on it when it is a Sunday', () => {
+    expect(keys(new Date(2026, 11, 7))[0]).toBe('2026-12-07')
+    expect(keys(new Date(2026, 11, 6))).toEqual(keys(new Date(2026, 11, 2)))
+  })
+
+  it('crosses the end of the year', () => {
+    expect(keys(new Date(2026, 11, 31))).toEqual([
+      '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31',
+      '2027-01-01', '2027-01-02', '2027-01-03',
+    ])
+  })
+
+  it('is not thrown off by the time of day', () => {
+    expect(keys(new Date(2026, 11, 2, 23, 59))).toEqual(keys(new Date(2026, 11, 2)))
+  })
+})
+
+describe('formatDayMonth and formatWeekRange', () => {
+  it('formats a day and month', () => {
+    expect(formatDayMonth(new Date(2026, 11, 2))).toBe('2 December')
+  })
+
+  it('formats a week within one year', () => {
+    expect(formatWeekRange(weekDays(new Date(2026, 11, 2)))).toBe(
+      '30 November to 6 December 2026'
+    )
+  })
+
+  it('shows both years when the week crosses new year', () => {
+    expect(formatWeekRange(weekDays(new Date(2026, 11, 31)))).toBe(
+      '28 December 2026 to 3 January 2027'
+    )
   })
 })

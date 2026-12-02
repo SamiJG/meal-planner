@@ -1,0 +1,237 @@
+import { useEffect, useMemo, useState } from 'react'
+import AddMealPanel from '@/components/AddMealPanel'
+import {
+  formatDayMonth,
+  formatLongDate,
+  formatWeekRange,
+  toDateKey,
+  WEEKDAY_NAMES,
+  weekDays,
+} from '@/lib/dates'
+import { getMeals, type Meal } from '@/lib/meals'
+import { getMembers, type FamilyMember } from '@/lib/members'
+import { addToPlan, getPlan, removeFromPlan, type PlanEntry } from '@/lib/plan'
+
+function messageFrom(err: unknown): string {
+  return err instanceof Error ? err.message : 'Something went wrong'
+}
+
+function MenuView({ today }: { today: Date }) {
+  const days = useMemo(() => weekDays(today), [today])
+  const from = toDateKey(days[0])
+  const to = toDateKey(days[6])
+  const todayKey = toDateKey(today)
+
+  const [meals, setMeals] = useState<Meal[]>([])
+  const [members, setMembers] = useState<FamilyMember[]>([])
+  const [entries, setEntries] = useState<PlanEntry[]>([])
+  const [loading, setLoading] = useState(true)
+  const [editingKey, setEditingKey] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    Promise.all([getMeals(), getMembers(), getPlan(from, to)])
+      .then(([loadedMeals, loadedMembers, loadedPlan]) => {
+        if (cancelled) return
+        setMeals(loadedMeals)
+        setMembers(loadedMembers)
+        setEntries(loadedPlan)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(messageFrom(err))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [from, to])
+
+  const mealsById = useMemo(
+    () => new Map(meals.map((meal): [string, Meal] => [meal.id, meal])),
+    [meals]
+  )
+
+  async function addExisting(date: Date, mealId: string) {
+    setBusy(true)
+    setError(null)
+
+    try {
+      const entry = await addToPlan(toDateKey(date), mealId)
+      setEntries((current) => [...current, entry])
+      setEditingKey(null)
+    } catch (err) {
+      setError(messageFrom(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function addCreated(date: Date, meal: Meal) {
+    // The meal is already saved, so it joins the list even if planning it fails
+    setMeals((current) => [...current, meal])
+    setError(null)
+
+    try {
+      const entry = await addToPlan(toDateKey(date), meal.id)
+      setEntries((current) => [...current, entry])
+      setEditingKey(null)
+    } catch (err) {
+      setError(
+        `The meal was saved, but could not be added to this day: ${messageFrom(err)}`
+      )
+    }
+  }
+
+  async function removeEntry(entry: PlanEntry) {
+    setBusy(true)
+    setError(null)
+
+    try {
+      await removeFromPlan(entry.id)
+      setEntries((current) => current.filter((e) => e.id !== entry.id))
+    } catch (err) {
+      setError(messageFrom(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby="week-heading" className="w-full max-w-xl">
+      <div className="text-center">
+        <h2
+          id="week-heading"
+          className="font-serif text-3xl tracking-wide text-gray-900"
+        >
+          This week
+        </h2>
+        <p className="mt-1 font-serif italic text-gray-600">
+          {formatWeekRange(days)}
+        </p>
+      </div>
+
+      {error && (
+        <p role="alert" className="mt-4 text-center text-sm text-red-600">
+          {error}
+        </p>
+      )}
+
+      {loading ? (
+        <p className="mt-8 text-center text-gray-500">Loading…</p>
+      ) : (
+        <ol className="mt-8 divide-y divide-gray-300 border-y border-gray-300">
+          {days.map((day, index) => {
+            const key = toDateKey(day)
+            const editing = key === editingKey
+            const dayEntries = entries.filter((entry) => entry.date === key)
+            const isToday = key === todayKey
+
+            return (
+              <li key={key} className="py-5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3
+                    className={`font-serif text-xl tracking-wide ${
+                      isToday ? 'text-green-700' : 'text-gray-900'
+                    }`}
+                  >
+                    {WEEKDAY_NAMES[index]}
+                    <span
+                      aria-current={isToday ? 'date' : undefined}
+                      className="ml-2 text-base font-normal italic text-gray-500"
+                    >
+                      {formatDayMonth(day)}
+                    </span>
+                  </h3>
+                  <button
+                    type="button"
+                    aria-label={`Edit ${formatLongDate(day)}`}
+                    aria-expanded={editing}
+                    onClick={() => setEditingKey(editing ? null : key)}
+                    className="rounded border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    {editing ? 'Done' : 'Edit'}
+                  </button>
+                </div>
+
+                {dayEntries.length === 0 ? (
+                  <p className="mt-2 text-center font-serif italic text-gray-400">
+                    Nothing planned
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-3 text-center">
+                    {dayEntries.map((entry) => {
+                      const meal = mealsById.get(entry.mealId)
+                      const title = meal?.title ?? 'Unknown meal'
+                      return (
+                        <li key={entry.id}>
+                          <p className="font-serif text-lg text-gray-900">
+                            {title}
+                            {editing && (
+                              <button
+                                type="button"
+                                aria-label={`Remove ${title} on ${formatLongDate(day)}`}
+                                disabled={busy}
+                                onClick={() => removeEntry(entry)}
+                                className="ml-2 text-gray-500 hover:text-red-700 disabled:opacity-50"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </p>
+                          {meal && meal.ingredients.length > 0 && (
+                            <p className="font-serif text-sm italic text-gray-600">
+                              {meal.ingredients.join(' · ')}
+                            </p>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+
+                {editing && (
+                  <AddMealPanel
+                    key={key}
+                    date={day}
+                    meals={meals}
+                    members={members}
+                    membersLoading={loading}
+                    busy={busy}
+                    onChoose={(mealId) => addExisting(day, mealId)}
+                    onCreated={(meal) => addCreated(day, meal)}
+                    onClose={() => setEditingKey(null)}
+                  />
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </section>
+  )
+}
+
+interface WeekMenuProps {
+  /** Pretend it is this day. Used by tests; the real date is used otherwise. */
+  initialDate?: Date
+}
+
+/** This week, Monday to Sunday, laid out like a menu. */
+export default function WeekMenu({ initialDate }: WeekMenuProps) {
+  const [today, setToday] = useState<Date | null>(initialDate ?? null)
+
+  // Read the clock after mounting, so the server and the browser agree on the HTML
+  useEffect(() => {
+    setToday((current) => current ?? new Date())
+  }, [])
+
+  if (!today) return <p className="text-gray-500">Loading…</p>
+
+  return <MenuView today={today} />
+}

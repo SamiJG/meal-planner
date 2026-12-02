@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import Home from '@/pages/index'
 
 beforeEach(() => {
-  // The calendar loads meals, family members and the plan on mount
+  // The week loads meals, family members and the plan on mount
   global.fetch = jest.fn().mockResolvedValue({
     ok: true,
     json: async () => [],
@@ -19,20 +19,22 @@ describe('Home page', () => {
     await screen.findByRole('heading', { level: 2 })
   })
 
-  it('explains what the app is for', async () => {
+  it('has no tagline under the heading', async () => {
     render(<Home />)
 
-    expect(screen.getByText(/plan meals for every day/i)).toBeInTheDocument()
+    expect(screen.queryByText(/plan meals for every day/i)).not.toBeInTheDocument()
     await screen.findByRole('heading', { level: 2 })
   })
 
-  it('shows the calendar for the current month', async () => {
+  it('shows this week, Monday to Sunday', async () => {
     render(<Home />)
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: /^[A-Z][a-z]+ \d{4}$/ })
+      await screen.findByRole('heading', { level: 2, name: 'This week' })
     ).toBeInTheDocument()
-    expect(screen.getAllByRole('columnheader')).toHaveLength(7)
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent?.split(/\d/)[0])
+    ).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
   })
 
   it('has links to the family and meals pages at the top', async () => {
@@ -49,6 +51,10 @@ describe('Home page', () => {
       '/meals'
     )
     expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute(
+      'href',
+      '/calendar'
+    )
+    expect(screen.getByRole('link', { name: 'This week' })).toHaveAttribute(
       'aria-current',
       'page'
     )

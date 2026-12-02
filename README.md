@@ -1,7 +1,5 @@
 # Family Meal Planner
 
-Plan meals for every day based on who is in and what they like, then do the online shop.
-
 ## Stack
 
 | Area  | Tech                                  |
@@ -60,7 +58,8 @@ Data is stored in JSON files: family members in `data/members.json` (change with
 
 | Path      | What it does                                                    |
 | --------- | --------------------------------------------------------------- |
-| `/`       | Home: a month calendar. Click **+** on a day to add a meal from the list, or create a new meal right there. **×** takes a meal off a day |
+| `/`       | Home: this week (Monday to Sunday) laid out like a menu. **Edit** on a day lets you add a meal to it or take one off |
+| `/calendar` | A month calendar. Click **+** on a day to add a meal from the list, or create a new meal right there. **×** takes a meal off a day |
 | `/family` | Family members: add, rename and remove                          |
 | `/meals`  | Meals: add a meal with its ingredients, tick who likes it, and edit it later |
 
