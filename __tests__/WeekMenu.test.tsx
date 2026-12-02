@@ -302,3 +302,132 @@ describe('WeekMenu who is in for dinner', () => {
     expect(screen.queryByText(/^In for dinner/)).not.toBeInTheDocument()
   })
 })
+
+describe('WeekMenu next week', () => {
+  const plan = [
+    { id: 'e1', date: '2026-12-02', mealId: '1' },
+    { id: 'e2', date: '2026-12-08', mealId: '2' },
+  ]
+
+  /** Like the real API, only returns the plan days inside the asked-for range. */
+  function mockRangedApi() {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      const inRange = <T extends { date: string }>(rows: T[]) => {
+        const { searchParams } = new URL(url, 'http://localhost')
+        return rows.filter(
+          (r) => r.date >= searchParams.get('from')! && r.date <= searchParams.get('to')!
+        )
+      }
+      if (url === '/api/members') return jsonResponse(members)
+      if (url === '/api/meals') return jsonResponse([tacos, soup])
+      if (url.startsWith('/api/plan?')) return jsonResponse(inRange(plan))
+      if (url.startsWith('/api/attendance?')) {
+        return jsonResponse(inRange([{ date: '2026-12-09', memberIds: ['m1'] }]))
+      }
+      if (url === '/api/plan' && init?.method === 'POST') {
+        return jsonResponse({ id: 'e9', ...JSON.parse(String(init.body)) }, 201)
+      }
+      throw new Error(`Unexpected request: ${init?.method ?? 'GET'} ${url}`)
+    })
+  }
+
+  it('starts on this week with a Next week button and no way back', async () => {
+    mockRangedApi()
+    await renderMenu()
+
+    expect(screen.getByRole('heading', { level: 2, name: 'This week' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next week ›' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '‹ This week' })).not.toBeInTheDocument()
+  })
+
+  it('shows next week, Monday to Sunday, with its own meals and who is in', async () => {
+    mockRangedApi()
+    await renderMenu()
+    const user = userEvent.setup()
+    await screen.findByText('Tacos')
+
+    await user.click(screen.getByRole('button', { name: 'Next week ›' }))
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Next week' })).toBeInTheDocument()
+    expect(screen.getByText('7 December to 13 December 2026')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    ).toEqual([
+      'Monday7 December', 'Tuesday8 December', 'Wednesday9 December',
+      'Thursday10 December', 'Friday11 December', 'Saturday12 December', 'Sunday13 December',
+    ])
+    expect(await screen.findByText('Soup')).toBeInTheDocument()
+    expect(screen.queryByText('Tacos')).not.toBeInTheDocument()
+    expect(screen.getByText('In for dinner: Sami')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/plan?from=2026-12-07&to=2026-12-13')
+    expect(fetchMock).toHaveBeenCalledWith('/api/attendance?from=2026-12-07&to=2026-12-13')
+  })
+
+  it("doesn't mark a day as today next week", async () => {
+    mockRangedApi()
+    await renderMenu()
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Next week ›' }))
+    await screen.findByRole('heading', { level: 2, name: 'Next week' })
+
+    expect(document.querySelector('[aria-current="date"]')).toBeNull()
+  })
+
+  it('goes back to this week with the ‹ This week button', async () => {
+    mockRangedApi()
+    await renderMenu()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Next week ›' }))
+    await screen.findByText('Soup')
+
+    await user.click(screen.getByRole('button', { name: '‹ This week' }))
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'This week' })).toBeInTheDocument()
+    expect(await screen.findByText('Tacos')).toBeInTheDocument()
+    expect(screen.queryByText('Soup')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next week ›' })).toBeInTheDocument()
+  })
+
+  it('closes an open Edit panel when the week changes', async () => {
+    mockRangedApi()
+    await renderMenu()
+    const user = userEvent.setup()
+    await user.click(editButton(DEC_3))
+    expect(screen.getByRole('heading', { name: /^Add a meal for/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Next week ›' }))
+
+    await screen.findByRole('heading', { level: 2, name: 'Next week' })
+    expect(screen.queryByRole('heading', { name: /^Add a meal for/ })).not.toBeInTheDocument()
+  })
+
+  it('can plan a meal on a day next week', async () => {
+    mockRangedApi()
+    await renderMenu()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Next week ›' }))
+    await screen.findByText('Soup')
+
+    await user.click(screen.getByRole('button', { name: 'Edit Thursday 10 December 2026' }))
+    await user.selectOptions(screen.getByLabelText('Choose a meal'), 'Tacos')
+    await user.click(screen.getByRole('button', { name: 'Add to calendar' }))
+
+    await waitFor(() => expect(screen.getByText('Tacos')).toBeInTheDocument())
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/plan',
+      expect.objectContaining({ body: JSON.stringify({ date: '2026-12-10', mealId: '1' }) })
+    )
+  })
+
+  it('crosses into the new year', async () => {
+    mockRangedApi()
+    render(<WeekMenu initialDate={new Date(2026, 11, 29)} />)
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { level: 3, name: /^Monday/ })
+
+    await user.click(screen.getByRole('button', { name: 'Next week ›' }))
+
+    expect(await screen.findByText('4 January to 10 January 2027')).toBeInTheDocument()
+  })
+})

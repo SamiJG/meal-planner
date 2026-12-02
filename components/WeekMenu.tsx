@@ -18,7 +18,15 @@ function messageFrom(err: unknown): string {
 }
 
 function MenuView({ today }: { today: Date }) {
-  const days = useMemo(() => weekDays(today), [today])
+  // 0 is this week, 1 is next week
+  const [weekOffset, setWeekOffset] = useState<0 | 1>(0)
+  const days = useMemo(
+    () =>
+      weekDays(
+        new Date(today.getFullYear(), today.getMonth(), today.getDate() + weekOffset * 7)
+      ),
+    [today, weekOffset]
+  )
   const from = toDateKey(days[0])
   const to = toDateKey(days[6])
   const todayKey = toDateKey(today)
@@ -27,7 +35,9 @@ function MenuView({ today }: { today: Date }) {
   const [meals, setMeals] = useState<Meal[]>([])
   const [members, setMembers] = useState<FamilyMember[]>([])
   const [entries, setEntries] = useState<PlanEntry[]>([])
-  const [loading, setLoading] = useState(true)
+  const [baseLoading, setBaseLoading] = useState(true)
+  const [planLoading, setPlanLoading] = useState(true)
+  const loading = baseLoading || planLoading
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -35,24 +45,49 @@ function MenuView({ today }: { today: Date }) {
   useEffect(() => {
     let cancelled = false
 
-    Promise.all([getMeals(), getMembers(), getPlan(from, to)])
-      .then(([loadedMeals, loadedMembers, loadedPlan]) => {
+    Promise.all([getMeals(), getMembers()])
+      .then(([loadedMeals, loadedMembers]) => {
         if (cancelled) return
         setMeals(loadedMeals)
         setMembers(loadedMembers)
-        setEntries(loadedPlan)
       })
       .catch((err) => {
         if (!cancelled) setError(messageFrom(err))
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) setBaseLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    setPlanLoading(true)
+
+    getPlan(from, to)
+      .then((loaded) => {
+        if (!cancelled) setEntries(loaded)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(messageFrom(err))
+      })
+      .finally(() => {
+        if (!cancelled) setPlanLoading(false)
       })
 
     return () => {
       cancelled = true
     }
   }, [from, to])
+
+  function showWeek(offset: 0 | 1) {
+    setWeekOffset(offset)
+    setEditingKey(null)
+    setError(null)
+  }
 
   const mealsById = useMemo(
     () => new Map(meals.map((meal): [string, Meal] => [meal.id, meal])),
@@ -129,11 +164,30 @@ function MenuView({ today }: { today: Date }) {
           id="week-heading"
           className="font-serif text-3xl tracking-wide text-gray-900"
         >
-          This week
+          {weekOffset === 0 ? 'This week' : 'Next week'}
         </h2>
         <p className="mt-1 font-serif italic text-gray-600">
           {formatWeekRange(days)}
         </p>
+        <div className="mt-3">
+          {weekOffset === 0 ? (
+            <button
+              type="button"
+              onClick={() => showWeek(1)}
+              className="rounded border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
+            >
+              Next week ›
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => showWeek(0)}
+              className="rounded border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50"
+            >
+              ‹ This week
+            </button>
+          )}
+        </div>
       </div>
 
       {(error ?? attendance.loadError) && (
@@ -227,7 +281,7 @@ function MenuView({ today }: { today: Date }) {
                     date={day}
                     meals={meals}
                     members={members}
-                    membersLoading={loading}
+                    membersLoading={baseLoading}
                     busy={busy}
                     attendeeIds={whoIsIn(key)}
                     onAttendanceChange={(ids) => changeAttendance(day, ids)}
