@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import Home from '@/pages/index'
 
 beforeEach(() => {
-  // The page loads family members on mount
+  // The calendar loads meals, family members and the plan on mount
   global.fetch = jest.fn().mockResolvedValue({
     ok: true,
     json: async () => [],
@@ -16,32 +16,48 @@ describe('Home page', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: /family meal planner/i })
     ).toBeInTheDocument()
-    await screen.findByText(/no family members yet/i)
+    await screen.findByRole('heading', { level: 2 })
   })
 
   it('explains what the app is for', async () => {
     render(<Home />)
 
     expect(screen.getByText(/plan meals for every day/i)).toBeInTheDocument()
-    await screen.findByText(/no family members yet/i)
+    await screen.findByRole('heading', { level: 2 })
   })
 
-  it('includes the family members section', async () => {
+  it('shows the calendar for the current month', async () => {
     render(<Home />)
 
     expect(
-      screen.getByRole('heading', { level: 2, name: /family members/i })
+      await screen.findByRole('heading', { level: 2, name: /^[A-Z][a-z]+ \d{4}$/ })
     ).toBeInTheDocument()
-    await screen.findByText(/no family members yet/i)
+    expect(screen.getAllByRole('columnheader')).toHaveLength(7)
   })
 
-  it('links to the meals page', async () => {
+  it('has links to the family and meals pages at the top', async () => {
     render(<Home />)
 
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(nav).toContainElement(screen.getByRole('link', { name: 'Family' }))
+    expect(screen.getByRole('link', { name: 'Family' })).toHaveAttribute(
+      'href',
+      '/family'
+    )
     expect(screen.getByRole('link', { name: 'Meals' })).toHaveAttribute(
       'href',
       '/meals'
     )
-    await screen.findByText(/no family members yet/i)
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+
+    // The nav comes before the page heading
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect(
+      nav.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    await screen.findByRole('heading', { level: 2 })
   })
 })

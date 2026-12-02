@@ -20,7 +20,7 @@ lib/          Frontend helpers (API calls)
 styles/       Tailwind entry (globals.css)
 __tests__/    Frontend tests (Jest + RTL)
 server/
-  src/        Express app (app.ts), entry point (index.ts), members/ (store + routes)
+  src/        Express app (app.ts), entry point (index.ts), and members/, meals/, plan/ (store + routes each)
   tests/      Backend tests (Jest + supertest)
 data/         Saved data, created at runtime (git-ignored)
 ```
@@ -49,15 +49,21 @@ Requests to `/api/*` on the web app are proxied to the Express server, so the fr
 | DELETE | `/api/members/:id`   | Removes a member (204); 404 if the id is unknown                     |
 | GET    | `/api/meals`         | Lists meals, each with `likedBy` (ids of the members who like it)    |
 | POST   | `/api/meals`         | Adds a meal from `{ "title": "...", "likedBy": ["<member id>"] }` (title 1 to 100 characters, trimmed; `likedBy` optional, ids must be existing members) |
+| GET    | `/api/plan`          | Lists the meals planned on the calendar in date order. Optional `from` and `to` (`YYYY-MM-DD`, inclusive) limit the range |
+| POST   | `/api/plan`          | Plans a meal on a day from `{ "date": "YYYY-MM-DD", "mealId": "<meal id>" }`; the date must be real and the meal must exist. A day can have more than one meal |
+| DELETE | `/api/plan/:id`      | Takes a planned meal off the calendar (204); 404 if the id is unknown |
 
-Data is stored in JSON files: family members in `data/members.json` (change with `DATA_FILE`) and meals in `data/meals.json` (change with `MEALS_FILE`). Storage sits behind the `MemberStore` and `MealStore` interfaces, so it can be swapped for a database later.
+Data is stored in JSON files: family members in `data/members.json` (change with `DATA_FILE`), meals in `data/meals.json` (`MEALS_FILE`) and the calendar in `data/plan.json` (`PLAN_FILE`). Storage sits behind the `MemberStore`, `MealStore` and `PlanStore` interfaces, so it can be swapped for a database later.
 
 ## Pages
 
 | Path      | What it does                                                    |
 | --------- | --------------------------------------------------------------- |
-| `/`       | Family members: add, rename and remove                          |
+| `/`       | Home: a month calendar. Click **+** on a day to add a meal from the list, or create a new meal right there. **×** takes a meal off a day |
+| `/family` | Family members: add, rename and remove                          |
 | `/meals`  | Meals: add a meal and tick which family members like it         |
+
+All pages have Calendar, Family and Meals links at the top.
 
 ## Scripts
 

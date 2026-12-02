@@ -56,7 +56,7 @@ describe('Meals', () => {
     expect(await screen.findByText(/no family members yet/i)).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: /add some on the family page/i })
-    ).toHaveAttribute('href', '/')
+    ).toHaveAttribute('href', '/family')
   })
 
   it('lists existing meals and who likes them', async () => {

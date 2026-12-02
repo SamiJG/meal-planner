@@ -16,7 +16,11 @@ describe('Meals page', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Meals' })
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Family' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Family' })).toHaveAttribute(
+      'href',
+      '/family'
+    )
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', '/')
     expect(screen.getByLabelText('Meal title')).toBeInTheDocument()
     await screen.findByText(/no meals yet/i)
   })

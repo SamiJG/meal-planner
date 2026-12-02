@@ -1,7 +1,8 @@
 import Link from 'next/link'
 
 const links = [
-  { key: 'family', href: '/', label: 'Family' },
+  { key: 'calendar', href: '/', label: 'Calendar' },
+  { key: 'family', href: '/family', label: 'Family' },
   { key: 'meals', href: '/meals', label: 'Meals' },
 ] as const
 
