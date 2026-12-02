@@ -1,38 +1,49 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Family Meal Planner
 
-## Getting Started
+Plan meals for every day based on who is in and what they like, then do the online shop.
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
+| Area  | Tech                                  |
+| ----- | ------------------------------------- |
+| Language | TypeScript                         |
+| Frontend | Next.js (pages router), Tailwind CSS |
+| Backend  | Node.js, Express                   |
+| Tests    | Jest, React Testing Library, supertest |
+
+## Layout
+
+```
+pages/        Next.js pages
+styles/       Tailwind entry (globals.css)
+__tests__/    Frontend tests (Jest + RTL)
+server/
+  src/        Express app (app.ts) and entry point (index.ts)
+  tests/      Backend tests (Jest + supertest)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Getting started
 
-You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install
+cp .env.example .env.local   # optional, defaults work for local dev
+npm run dev
+```
 
-[API routes](https://nextjs.org/docs/api-routes/introduction) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.ts`.
+- Web: http://localhost:3000
+- API: http://localhost:4000 (health check at `/api/health`)
 
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/api-routes/introduction) instead of React pages.
+Requests to `/api/*` on the web app are proxied to the Express server, so the frontend can call `/api/...` without CORS setup.
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+## Scripts
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+| Script               | What it does                                  |
+| -------------------- | --------------------------------------------- |
+| `npm run dev`        | Run the web app and API together with reload  |
+| `npm run build`      | Build the Next.js app and compile the API     |
+| `npm start`          | Run the production builds of both             |
+| `npm test`           | Run frontend and backend tests                |
+| `npm run test:web`   | Frontend tests only                           |
+| `npm run test:api`   | Backend tests only                            |
+| `npm run lint`       | Lint with ESLint (Next.js config)             |
+| `npm run typecheck`  | Type-check the web app and the server         |
